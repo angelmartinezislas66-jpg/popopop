@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Duelo de Cartas</title>
+  <style>
+    :root {
+      box-sizing: border-box;
+      --bg: #1d2a5c;
+      --fg: #fff;
+      --cd: #f6f5ef;
+      --bd: #222;
+      --ac: #ffd60a;
+      --hp: #22c55e;
+    }
+    * { box-sizing: inherit; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg) repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 6px, transparent 6px 14px);
+      color: var(--fg);
+      font-family: 'Segoe Print', 'Trebuchet MS', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Drafteo estilo index (1) sin fotos */
+    #draft-screen {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    h2 {
+      text-shadow: 2px 2px 0 #0b1330;
+      margin: 8px 0;
+    }
+    .pn {
+      background: rgba(255,255,255,.08);
+      border: 2px dashed #8fa3d9;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .g {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 14px;
+    }
+    .tl {
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+    }
+    .tl.on .pc {
+      outline: 4px solid var(--ac);
+      transform: rotate(1.2deg) scale(1.03);
+    }
+    .pc {
+      width: 100%;
+      aspect-ratio: 3/4;
+      background: var(--cd) repeating-linear-gradient(90deg, transparent 0 .85em, rgba(80,100,140,.25) .85em calc(.85em + 1px));
+      color: var(--bd);
+      border-radius: 6px;
+      box-shadow: 3px 4px 10px rgba(0,0,0,.55);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: left;
+      transform: rotate(-.5deg);
+    }
+    .pc .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      border-bottom: 2px solid var(--bd);
+      padding-bottom: 4px;
+    }
+    .pc .cost {
+      background: #2563eb;
+      color: #fff;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+    }
+    .pc .nm {
+      font-size: 13px;
+      font-weight: 900;
+      text-transform: uppercase;
+      margin-top: 6px;
+    }
+    .pc .sp {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      font-size: 12px;
+      line-height: 1.25;
+      padding: 8px 0;
+    }
+    .pc .st {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 900;
+      font-size: 13px;
+      border-top: 2px solid var(--bd);
+      padding-top: 4px;
+    }
+
+    button.btn {
+      background: var(--cd);
+      color: var(--bd);
+      border: 2px solid var(--bd);
+      border-radius: 8px;
+      box-shadow: 3px 3px 0 #0b1330;
+      font-family: inherit;
+      font-weight: 800;
+      padding: 8px 14px;
+      cursor: pointer;
+    }
+    button.btn:hover:not(:disabled) { background: #ffe27a; }
+    button.btn:disabled { opacity: .45; cursor: not-allowed; }
+    button.btn.ac { background: var(--ac); }
+
+    /* Tablero 3D y HUD */
+    #battle-screen {
+      display: none;
+      position: fixed;
+      inset: 0;
+    }
+    #hud {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 95%;
+      max-width: 720px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      z-index: 10;
+    }
+    .hs {
+      flex: 1;
+      background: rgba(15, 23, 42, .85);
+      border: 2px solid #fff;
+      border-radius: 12px;
+      padding: 8px 12px;
+    }
+    .hs.active {
+      border-color: var(--ac);
+      box-shadow: 0 0 16px rgba(255, 214, 10, .55);
+    }
+    .hn {
+      font-weight: 900;
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .bar {
+      position: relative;
+      height: 18px;
+      background: #fff;
+      border: 2px solid #1b1b2f;
+      border-radius: 9px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .bar i {
+      display: block;
+      height: 100%;
+      background: linear-gradient(#7cff6b, var(--hp));
+      transition: width .25s ease;
+    }
+    .bar b {
+      position: absolute;
+      inset: 0;
+      text-align: center;
+      font-size: 11px;
+      line-height: 14px;
+      color: #1b1b2f;
+    }
+    .vs {
+      font: 900 22px Impact, sans-serif;
+      color: var(--ac);
+      text-shadow: 2px 2px 0 #000;
+    }
+    #controls {
+      position: fixed;
+      bottom: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      z-index: 10;
+      width: 95%;
+    }
+    #lg {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 95%;
+      max-width: 720px;
+      background: var(--cd);
+      color: var(--bd);
+      border: 2px solid var(--bd);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="draft-screen">
+    <h2>Draft de Cartas</h2>
+    <div class="pn">
+      <div>Selecciona <b><span id="draft-count">0</span> / 5</b> cartas para tu mazo.</div>
+      <div>
+        <button id="btn-random" class="btn">Aleatorio</button>
+        <button id="btn-start" class="btn ac" disabled>Entrar al Tablero</button>
+      </div>
+    </div>
+    <div id="draft-grid" class="g"></div>
+  </div>
+
+  <div id="battle-screen">
+    <div id="hud">
+      <div id="player-ui" class="hs active">
+        <div class="hn">
+          <span>Jugador</span>
+          <span>Maná: <span id="player-mana">1/1</span></span>
+        </div>
+        <div class="bar"><i id="player-hp-bar" style="width:100%"></i><b id="player-hp-text">30 / 30 HP</b></div>
+      </div>
+      <div class="vs">VS</div>
+      <div id="enemy-ui" class="hs">
+        <div class="hn">
+          <span>Rival</span>
+          <span>Maná: <span id="enemy-mana">1/1</span></span>
+        </div>
+        <div class="bar"><i id="enemy-hp-bar" style="width:100%"></i><b id="enemy-hp-text">30 / 30 HP</b></div>
+      </div>
+    </div>
+
+    <div id="controls">
+      <button id="btn-draw" class="btn ac">Robar (1)</button>
+      <button id="btn-play" class="btn" disabled>Jugar Carta</button>
+      <button id="btn-attack-hero" class="btn" disabled>Atacar Rival</button>
+      <button id="btn-end" class="btn">Terminar Turno</button>
+    </div>
+
+    <div id="lg">Duelo iniciado. Selecciona una carta en tu mano.</div>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const DRAFT_SIZE = 5;
+    const CARDS = [
+      { id: 'dragon', name: 'Dragón de Fuego', hp: 8, atk: 6, cost: 5, type: 'bestia', color: 0xff4400, desc: 'Vuela y quema todo a su paso' },
+      { id: 'knight', name: 'Caballero Plateado', hp: 6, atk: 5, cost: 4, type: 'humano', color: 0x9ca3af, desc: 'Protege a los suyos con honor' },
+      { id: 'wizard', name: 'Archimago Azul', hp: 4, atk: 7, cost: 5, type: 'mago', color: 0x2563eb, desc: 'Domina la magia arcana' },
+      { id: 'golem', name: 'Golem de Piedra', hp: 10, atk: 4, cost: 5, type: 'constructo', color: 0x6b7280, desc: 'Inmune al dolor, implacable' },
+      { id: 'assassin', name: 'Asesino Sombrío', hp: 3, atk: 8, cost: 4, type: 'sombra', color: 0x334155, desc: 'Golpea donde más duele' },
+      { id: 'healer', name: 'Sacerdotisa Luz', hp: 5, atk: 3, cost: 2, type: 'luz', color: 0xeab308, desc: 'Cura heridas con luz divina' },
+      { id: 'beast', name: 'Bestia Salvaje', hp: 7, atk: 6, cost: 4, type: 'bestia', color: 0x92400e, desc: 'Furia indomable de la selva' },
+      { id: 'necromancer', name: 'Nigromante', hp: 4, atk: 6, cost: 3, type: 'no-muerto', color: 0x7e22ce, desc: 'Comanda fuerzas oscuras' },
+      { id: 'archer', name: 'Arquera Élite', hp: 4, atk: 5, cost: 2, type: 'humano', color: 0x16a34a, desc: 'Nunca falla su objetivo' },
+      { id: 'elemental', name: 'Elemental Agua', hp: 6, atk: 5, cost: 3, type: 'elemental', color: 0x0284c7, desc: 'Fluye y se adapta a todo' }
+    ];
+
+    let selected = [];
+    const draftGrid = document.getElementById('draft-grid');
+    const draftCount = document.getElementById('draft-count');
+    const btnStart = document.getElementById('btn-start');
+    const btnRandom = document.getElementById('btn-random');
+
+    function renderDraft() {
+      draftGrid.innerHTML = '';
+      CARDS.forEach((c, i) => {
+        const on = selected.includes(i);
+        const btn = document.createElement('button');
+        btn.className = `tl ${on ? 'on' : ''}`;
+        btn.innerHTML = `
+          <div class="pc">
+            <div class="top"><span>${c.type}</span><span class="cost">${c.cost}</span></div>
+            <div class="nm">${c.name}</div>
+            <div class="sp">${c.desc}</div>
+            <div class="st"><span>ATK ${c.atk}</span><span>HP ${c.hp}</span></div>
+          </div>
+        `;
+        btn.onclick = () => {
+          if (on) selected = selected.filter(x => x !== i);
+          else if (selected.length < DRAFT_SIZE) selected.push(i);
+          renderDraft();
+        };
+        draftGrid.appendChild(btn);
+      });
+      draftCount.textContent = selected.length;
+      btnStart.disabled = selected.length !== DRAFT_SIZE;
+    }
+
+    btnRandom.onclick = () => {
+      selected = CARDS.map((_, i) => i).sort(() => Math.random() - 0.5).slice(0, DRAFT_SIZE);
+      renderDraft();
+    };
+
+    btnStart.onclick = () => {
+      document.getElementById('draft-screen').style.display = 'none';
+      document.getElementById('battle-screen').style.display = 'block';
+      const pDeck = selected.map(i => ({ ...CARDS[i] }));
+      const eDeck = [...CARDS].sort(() => Math.random() - 0.5).slice(0, DRAFT_SIZE).map(c => ({ ...c }));
+      startBoard(pDeck, eDeck);
+    };
+
+    renderDraft();
+
+    function startBoard(playerPool, enemyPool) {
+      const container = document.getElementById('battle-screen');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0d1326);
+      scene.fog = new THREE.FogExp2(0x0d1326, 0.012);
+
+      const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 200);
+      camera.position.set(0, 11, -14);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.maxPolarAngle = Math.PI / 2 - 0.12;
+      controls.minDistance = 8;
+      controls.maxDistance = 26;
+      controls.target.set(0, 0.5, -1);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+      const sun = new THREE.DirectionalLight(0xfff5e6, 1.35);
+      sun.position.set(8, 18, -8);
+      sun.castShadow = true;
+      scene.add(sun);
+
+      // Tablero circular del duelo de cartas
+      const table = new THREE.Mesh(
+        new THREE.CylinderGeometry(8.5, 8.5, 0.4, 48),
+        new THREE.MeshStandardMaterial({ color: 0x1a3a2a, roughness: 0.75 })
+      );
+      table.position.y = -0.2;
+      table.receiveShadow = true;
+      scene.add(table);
+
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(8.5, 0.18, 12, 64),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4, metalness: 0.4 })
+      );
+      rim.rotation.x = -Math.PI / 2;
+      scene.add(rim);
+
+      const line = new THREE.Mesh(
+        new THREE.PlaneGeometry(15, 0.08),
+        new THREE.MeshBasicMaterial({ color: 0xffd60a, side: THREE.DoubleSide })
+      );
+      line.rotation.x = -Math.PI / 2;
+      line.position.y = 0.02;
+      scene.add(line);
+
+      class Card3D {
+        constructor(data, owner) {
+          this.data = { ...data, maxHp: data.hp };
+          this.owner = owner;
+          this.hasAttacked = false;
+          this.isAnimating = false;
+          this.build();
+        }
+
+        build() {
+          const group = new THREE.Group();
+          const geom = new THREE.BoxGeometry(1.4, 1.95, 0.04);
+          const edge = new THREE.MeshStandardMaterial({ color: this.data.color, metalness: 0.35, roughness: 0.35 });
+          const back = new THREE.MeshStandardMaterial({ color: this.owner === 'player' ? 0x1e3a8a : 0x7f1d1d, roughness: 0.5 });
+          this.front = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+          const mesh = new THREE.Mesh(geom, [edge, edge, edge, edge, this.front, back]);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          mesh.userData.card = this;
+          group.add(mesh);
+          this.mesh = group;
+          this.cardMesh = mesh;
+          this.paint();
+        }
+
+        paint() {
+          const canvas = document.createElement('canvas');
+          canvas.width = 512;
+          canvas.height = 712;
+          const ctx = canvas.getContext('2d');
+
+          // Carta tipográfica sin fotos ni emojis
+          ctx.fillStyle = '#f6f5ef';
+          ctx.fillRect(0, 0, 512, 712);
+
+          ctx.strokeStyle = '#' + this.data.color.toString(16).padStart(6, '0');
+          ctx.lineWidth = 18;
+          ctx.strokeRect(10, 10, 492, 692);
+
+          ctx.fillStyle = '#1b1b2f';
+          ctx.font = 'bold 24px sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(this.data.type.toUpperCase(), 34, 62);
+
+          ctx.fillStyle = '#2563eb';
+          ctx.beginPath();
+          ctx.arc(445, 58, 34, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.font = 'bold 36px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(this.data.cost, 445, 70);
+
+          ctx.fillStyle = '#1b1b2f';
+          ctx.font = 'bold 34px sans-serif';
+          ctx.fillText(this.data.name, 256, 155);
+
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(40, 190);
+          ctx.lineTo(472, 190);
+          ctx.stroke();
+
+          ctx.fillStyle = '#334155';
+          ctx.font = '26px sans-serif';
+          ctx.fillText(this.data.desc, 256, 330);
+
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(36, 565, 180, 95);
+          ctx.fillStyle = '#fff';
+          ctx.font = 'bold 38px sans-serif';
+          ctx.fillText(`ATK ${this.data.atk}`, 126, 626);
+
+          ctx.fillStyle = '#16a34a';
+          ctx.fillRect(296, 565, 180, 95);
+          ctx.fillStyle = '#fff';
+          ctx.fillText(`HP ${Math.max(0, this.data.hp)}`, 386, 626);
+
+          if (this.front.map) this.front.map.dispose();
+          const tex = new THREE.CanvasTexture(canvas);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          this.front.map = tex;
+          this.front.needsUpdate = true;
+        }
+
+        moveTo(pos, rot = new THREE.Euler(), dur = 0.32) {
+          return new Promise(res => {
+            const p0 = this.mesh.position.clone();
+            const r0 = this.mesh.rotation.clone();
+            const t0 = performance.now() / 1000;
+            const step = () => {
+              const t = Math.min((performance.now() / 1000 - t0) / dur, 1);
+              const e = 1 - Math.pow(1 - t, 3);
+              this.mesh.position.lerpVectors(p0, pos, e);
+              this.mesh.rotation.x = THREE.MathUtils.lerp(r0.x, rot.x, e);
+              this.mesh.rotation.y = THREE.MathUtils.lerp(r0.y, rot.y, e);
+              this.mesh.rotation.z = THREE.MathUtils.lerp(r0.z, rot.z, e);
+              if (t < 1) requestAnimationFrame(step);
+              else res();
+            };
+            step();
+          });
+        }
+
+        async attackAnim(targetPos) {
+          this.isAnimating = true;
+          const orig = this.mesh.position.clone();
+          await this.moveTo(targetPos.clone().add(new THREE.Vector3(0, 0.8, 0)), new THREE.Euler(0.35, this.mesh.rotation.y, 0), 0.2);
+          await this.moveTo(orig, new THREE.Euler(0, this.mesh.rotation.y, 0), 0.2);
+          this.isAnimating = false;
+        }
+
+        flashDamage() {
+          this.paint();
+          this.front.emissive = new THREE.Color(0xff0000);
+          this.front.emissiveIntensity = 0.75;
+          setTimeout(() => { this.front.emissiveIntensity = 0; }, 250);
+        }
+
+        destroy() {
+          return new Promise(res => {
+            const t0 = performance.now() / 1000;
+            const step = () => {
+              const t = Math.min((performance.now() / 1000 - t0) / 0.35, 1);
+              const s = Math.max(0.01, 1 - t);
+              this.mesh.scale.set(s, s, s);
+              if (t < 1) requestAnimationFrame(step);
+              else { scene.remove(this.mesh); res(); }
+            };
+            step();
+          });
+        }
+      }
+
+      class Deck {
+        constructor(owner, list) {
+          this.owner = owner;
+          this.cards = [...list, ...list].sort(() => Math.random() - 0.5).map(d => new Card3D(d, owner));
+          this.hand = [];
+          this.field = [];
+          this.mana = 1;
+          this.maxMana = 1;
+        }
+        draw(n = 1) {
+          const out = [];
+          for (let i = 0; i < n && this.cards.length; i++) {
+            const c = this.cards.pop();
+            this.hand.push(c);
+            scene.add(c.mesh);
+            c.mesh.position.set(0, 3, this.owner === 'player' ? -8 : 8);
+            out.push(c);
+          }
+          return out;
+        }
+        startTurn(turn) {
+          this.maxMana = Math.min(turn, 10);
+          this.mana = this.maxMana;
+          this.field.forEach(c => { c.hasAttacked = false; });
+        }
+      }
+
+      const player = new Deck('player', playerPool);
+      const enemy = new Deck('enemy', enemyPool);
+      player.draw(3);
+      enemy.draw(3);
+
+      const state = { phase: 'playerTurn', turn: 1, handIdx: -1, fieldIdx: -1, pHP: 30, eHP: 30 };
+      const lg = document.getElementById('lg');
+      const btnDraw = document.getElementById('btn-draw');
+      const btnPlay = document.getElementById('btn-play');
+      const btnAttackHero = document.getElementById('btn-attack-hero');
+      const btnEnd = document.getElementById('btn-end');
+
+      const log = msg => { lg.textContent = msg; };
+
+      function syncUI() {
+        document.getElementById('player-hp-text').textContent = `${Math.max(0, state.pHP)} / 30 HP`;
+        document.getElementById('enemy-hp-text').textContent = `${Math.max(0, state.eHP)} / 30 HP`;
+        document.getElementById('player-hp-bar').style.width = `${Math.max(0, (state.pHP / 30) * 100)}%`;
+        document.getElementById('enemy-hp-bar').style.width = `${Math.max(0, (state.eHP / 30) * 100)}%`;
+        document.getElementById('player-mana').textContent = `${player.mana}/${player.maxMana}`;
+        document.getElementById('enemy-mana').textContent = `${enemy.mana}/${enemy.maxMana}`;
+
+        const myTurn = state.phase === 'playerTurn';
+        btnDraw.disabled = !myTurn || player.mana < 1 || !player.cards.length;
+        const sel = player.hand[state.handIdx];
+        btnPlay.disabled = !myTurn || !sel || player.mana < sel.data.cost || player.field.length >= 5;
+        const atk = player.field[state.fieldIdx];
+        btnAttackHero.disabled = !myTurn || !atk || atk.hasAttacked || enemy.field.length > 0;
+        btnEnd.disabled = !myTurn;
+      }
+
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+
+      window.addEventListener('click', async e => {
+        if (state.phase !== 'playerTurn' || e.target.closest('button')) return;
+        pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        const hits = raycaster.intersectObjects([
+          ...player.hand.map(c => c.cardMesh),
+          ...player.field.map(c => c.cardMesh),
+          ...enemy.field.map(c => c.cardMesh)
+        ]);
+        if (!hits.length) { state.handIdx = -1; state.fieldIdx = -1; syncUI(); return; }
+
+        const card = hits[0].object.userData.card;
+        const hIdx = player.hand.indexOf(card);
+        if (hIdx !== -1) {
+          state.handIdx = hIdx;
+          state.fieldIdx = -1;
+          log(`Mano: ${card.data.name} (Coste ${card.data.cost}, ATK ${card.data.atk}, HP ${card.data.hp})`);
+          syncUI();
+          return;
+        }
+        const fIdx = player.field.indexOf(card);
+        if (fIdx !== -1) {
+          if (card.hasAttacked) log(`${card.data.name} ya atacó este turno.`);
+          else {
+            state.fieldIdx = fIdx;
+            state.handIdx = -1;
+            log(enemy.field.length ? `${card.data.name} listo para atacar.` : `${card.data.name} listo para ataque directo.`);
+          }
+          syncUI();
+          return;
+        }
+        const eIdx = enemy.field.indexOf(card);
+        if (eIdx !== -1 && state.fieldIdx !== -1) {
+          const atk = player.field[state.fieldIdx];
+          if (atk && !atk.hasAttacked) await fight(atk, card);
+        }
+      });
+
+      btnDraw.onclick = () => {
+        if (player.mana < 1 || !player.cards.length) return;
+        player.mana--;
+        const [c] = player.draw(1);
+        log(`Robaste ${c.data.name}.`);
+        syncUI();
+      };
+
+      btnPlay.onclick = () => {
+        const c = player.hand[state.handIdx];
+        if (!c || player.mana < c.data.cost) return;
+        player.mana -= c.data.cost;
+        player.hand.splice(state.handIdx, 1);
+        player.field.push(c);
+        state.handIdx = -1;
+        log(`${c.data.name} entró al tablero.`);
+        syncUI();
+      };
+
+      btnAttackHero.onclick = async () => {
+        const atk = player.field[state.fieldIdx];
+        if (!atk || atk.hasAttacked || enemy.field.length > 0) return;
+        state.phase = 'combat';
+        syncUI();
+        await atk.attackAnim(new THREE.Vector3(0, 1, 7));
+        state.eHP -= atk.data.atk;
+        atk.hasAttacked = true;
+        state.fieldIdx = -1;
+        log(`${atk.data.name} inflige ${atk.data.atk} de daño al rival.`);
+        if (state.eHP <= 0) return finish(true);
+        state.phase = 'playerTurn';
+        syncUI();
+      };
+
+      async function fight(atk, def) {
+        state.phase = 'combat';
+        syncUI();
+        log(`${atk.data.name} ataca a ${def.data.name}.`);
+        await atk.attackAnim(def.mesh.position);
+        def.data.hp -= atk.data.atk;
+        atk.data.hp -= def.data.atk;
+        def.flashDamage();
+        atk.flashDamage();
+        atk.hasAttacked = true;
+        if (def.data.hp <= 0) { enemy.field.splice(enemy.field.indexOf(def), 1); await def.destroy(); }
+        if (atk.data.hp <= 0) { player.field.splice(player.field.indexOf(atk), 1); await atk.destroy(); }
+        state.fieldIdx = -1;
+        state.phase = 'playerTurn';
+        syncUI();
+      }
+
+      btnEnd.onclick = async () => {
+        state.phase = 'enemyTurn';
+        state.handIdx = -1;
+        state.fieldIdx = -1;
+        document.getElementById('player-ui').classList.remove('active');
+        document.getElementById('enemy-ui').classList.add('active');
+        syncUI();
+        log('Turno del rival...');
+        await new Promise(r => setTimeout(r, 500));
+
+        const playable = enemy.hand.filter(c => c.data.cost <= enemy.mana);
+        if (playable.length && enemy.field.length < 5) {
+          const c = playable[0];
+          enemy.mana -= c.data.cost;
+          enemy.hand.splice(enemy.hand.indexOf(c), 1);
+          enemy.field.push(c);
+          log(`Rival juega ${c.data.name}.`);
+          await new Promise(r => setTimeout(r, 500));
+        }
+
+        for (const atk of [...enemy.field]) {
+          if (atk.hasAttacked) continue;
+          if (player.field.length) {
+            const def = player.field[Math.floor(Math.random() * player.field.length)];
+            await atk.attackAnim(def.mesh.position);
+            def.data.hp -= atk.data.atk;
+            atk.data.hp -= def.data.atk;
+            def.flashDamage();
+            atk.flashDamage();
+            atk.hasAttacked = true;
+            if (def.data.hp <= 0) { player.field.splice(player.field.indexOf(def), 1); await def.destroy(); }
+            if (atk.data.hp <= 0) { enemy.field.splice(enemy.field.indexOf(atk), 1); await atk.destroy(); }
+          } else {
+            await atk.attackAnim(new THREE.Vector3(0, 1, -7));
+            state.pHP -= atk.data.atk;
+            atk.hasAttacked = true;
+            log(`Rival golpea por ${atk.data.atk} de daño.`);
+            syncUI();
+            if (state.pHP <= 0) return finish(false);
+          }
+        }
+
+        state.turn++;
+        player.startTurn(state.turn);
+        enemy.startTurn(state.turn);
+        player.draw(1);
+        enemy.draw(1);
+        state.phase = 'playerTurn';
+        document.getElementById('enemy-ui').classList.remove('active');
+        document.getElementById('player-ui').classList.add('active');
+        log(`Turno ${state.turn}.`);
+        syncUI();
+      };
+
+      function finish(won) {
+        state.phase = 'gameOver';
+        syncUI();
+        log(won ? 'Victoria.' : 'Derrota.');
+      }
+
+      function layoutCards() {
+        const pStep = 1.65, pStart = -((player.hand.length - 1) * pStep) / 2;
+        player.hand.forEach((c, i) => {
+          if (c.isAnimating) return;
+          const sel = i === state.handIdx;
+          c.mesh.position.lerp(new THREE.Vector3(pStart + i * pStep, sel ? 1.8 : 1.1, -7.5), 0.15);
+          c.mesh.rotation.set(-0.55, Math.PI, 0);
+          c.front.emissive = new THREE.Color(sel ? 0xffd60a : 0x000000);
+          c.front.emissiveIntensity = sel ? 0.35 : 0;
+        });
+
+        const eStep = 1.4, eStart = -((enemy.hand.length - 1) * eStep) / 2;
+        enemy.hand.forEach((c, i) => {
+          c.mesh.position.lerp(new THREE.Vector3(eStart + i * eStep, 1.0, 7.5), 0.15);
+          c.mesh.rotation.set(0.55, 0, 0);
+        });
+
+        const pfStep = 2.1, pfStart = -((player.field.length - 1) * pfStep) / 2;
+        player.field.forEach((c, i) => {
+          if (c.isAnimating) return;
+          const sel = i === state.fieldIdx;
+          c.mesh.position.lerp(new THREE.Vector3(pfStart + i * pfStep, sel ? 1.45 : 1.05, -2.6), 0.15);
+          c.mesh.rotation.set(-0.2, Math.PI, 0);
+          c.front.emissive = new THREE.Color(sel ? 0x22c55e : 0x000000);
+          c.front.emissiveIntensity = sel ? 0.4 : 0;
+        });
+
+        const efStep = 2.1, efStart = -((enemy.field.length - 1) * efStep) / 2;
+        enemy.field.forEach((c, i) => {
+          c.mesh.position.lerp(new THREE.Vector3(efStart + i * efStep, 1.05, 2.6), 0.15);
+          c.mesh.rotation.set(-0.2, Math.PI, 0);
+        });
+      }
+
+      function loop() {
+        requestAnimationFrame(loop);
+        controls.update();
+        layoutCards();
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      syncUI();
+      loop();
+    }
+  </script>
+</body>
+</html>
